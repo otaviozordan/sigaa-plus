@@ -109,6 +109,10 @@ var SMN = (() => {
   /** Submete um form JSF de uma página já buscada, com parâmetros extras. */
   async function postForm(page, formId, extra) {
     const { campos, action } = camposDoForm(page, formId, extra);
+    return postCampos(action, campos);
+  }
+  /** POST de campos prontos (com o contorno do redirecionamento para http). */
+  async function postCampos(action, campos) {
     const opts = { method: 'POST', body: new URLSearchParams(campos), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
     try { return await fetchDoc(action, opts); }
     catch (e) {
@@ -292,7 +296,31 @@ var SMN = (() => {
     }
 
     // 2) lista de estruturas: abre o relatório (a do ano de entrada, ou a mais recente)
-    let comps = pag.doc.querySelector('select[name$=":curso"]') ? [] : SM.parseCurriculo(pag.doc);
+    let comps = pag.doc.querySelector('table.listagem input[type=image]') || pag.doc.querySelector('select[name$=":curso"]') ? [] : SM.parseCurriculo(pag.doc);
+    // UNIFEI: cada linha tem um <form> próprio com botões-imagem "Visualizar"/"Relatório" (HTML quebrado: o form fica fora das células)
+    const linhas = [...pag.doc.querySelectorAll('table.listagem tr')].map(tr => {
+      const ims = [...tr.querySelectorAll('input[type=image]')], id = tr.querySelector('input[type=hidden][name="id"]');
+      if (!ims.length || !id) return null;
+      const cod = clean((tr.cells[0] || {}).textContent || ''), ano = +((/((?:19|20)\d{2})$/.exec(cod) || [])[1]) || null;
+      const f = ims[0].form || tr.querySelector('form') || (tr.previousElementSibling && tr.querySelector('form'));
+      const formId = (f && f.id) || (ims[0].name || '').split(':')[0];
+      return { cod, ano, id: id.value, formId, action: new URL((f && f.getAttribute('action')) || pag.url, pag.url).href, ims: ims.map(i => ({ name: i.name, t: clean((i.getAttribute('alt') || '') + ' ' + (i.getAttribute('title') || '') + ' ' + (i.getAttribute('src') || '')) })) };
+    }).filter(Boolean);
+    if (linhas.length) {
+      const anoE = parseFloat(entrada) || 9999;
+      const ordem = [...linhas].sort((a, b) => ((b.ano != null && b.ano <= anoE) - (a.ano != null && a.ano <= anoE)) || ((b.ano || 0) - (a.ano || 0)));
+      const vs = (pag.doc.querySelector('input[name="javax.faces.ViewState"]') || {}).value || '';
+      const esc1 = ordem[0];
+      for (const re of [/relat|report/i, /visualizar|view/i]) {
+        const b = esc1.ims.find(i => re.test(i.t)); if (!b) continue;
+        passos.push(`estrutura ${esc1.cod} (${linhas.length} encontradas) › ${re.source.includes('relat') ? 'relatório' : 'visualizar'}`);
+        try {
+          const p = await postCampos(esc1.action, [[esc1.formId, esc1.formId], ['id', esc1.id], [b.name + '.x', '8'], [b.name + '.y', '8'], ['javax.faces.ViewState', vs]]);
+          const cs = SM.parseCurriculo(p.doc);
+          pag = p; if (cs.length >= 3) { comps = cs; break; }
+        } catch (e) { passos.push('erro: ' + e.message); }
+      }
+    }
     for (let k = 0; comps.length < 5 && k < 2; k++) {
       const links = [...pag.doc.querySelectorAll('a[onclick], input[onclick], button[onclick]')].map(a => ({ a, jsf: SM.jsfParams(a.getAttribute('onclick')), t: clean([a.textContent, a.getAttribute('title'), a.getAttribute('value'), ...[...a.querySelectorAll('img')].map(i => (i.getAttribute('title') || '') + ' ' + (i.getAttribute('alt') || ''))].join(' ')) }))
         .filter(x => x.jsf && !x.a.closest('[id="menu:form_menu_discente"]') && !/cancelar|voltar/i.test(x.t));
