@@ -243,11 +243,20 @@ var SMN = (() => {
     const r = /#\{/.test(item.act)
       ? await postForm(await abrirPortal(), 'menu:form_menu_discente', [['jscook_action', item.act]])
       : await fetchDoc(new URL(item.act, origem()).href);
-    const comps = SM.parseCurriculo(r.doc);
+    let comps = SM.parseCurriculo(r.doc), pag = r;
+    // às vezes abre uma lista de estruturas/matrizes: segue o link "relatório/visualizar/detalhar" da primeira
+    for (let k = 0; !comps.length && k < 2; k++) {
+      const links = [...pag.doc.querySelectorAll('a[onclick], input[onclick], button[onclick]')].map(a => ({ a, jsf: SM.jsfParams(a.getAttribute('onclick')), t: clean([a.textContent, a.getAttribute('title'), a.getAttribute('value'), ...[...a.querySelectorAll('img')].map(i => (i.getAttribute('title') || '') + ' ' + (i.getAttribute('alt') || ''))].join(' ')) }))
+        .filter(x => x.jsf && !x.a.closest('#menu\\:form_menu_discente, [id="menu:form_menu_discente"]'));
+      const alvo = links.find(x => /relat[óo]rio|visualizar|detalhar|exibir|estrutura/i.test(x.t)) || (links.length === 1 ? links[0] : null);
+      if (!alvo) break;
+      try { pag = await postForm(pag, alvo.jsf.formId, alvo.jsf.params); comps = SM.parseCurriculo(pag.doc); } catch { break; }
+    }
+    if (pag !== r && !comps.length) r.html = pag.html;
     try { await fetchDoc(portalUrl()); } catch { }
     if (!comps.length) {
       const tit = clean((r.doc.querySelector('h2, .descricaoOperacao, title') || {}).textContent || '').slice(0, 100);
-      throw new Error(`a página "${item.label}" abriu, mas não encontrei disciplinas nela${tit ? ` (título: ${tit})` : ''}`);
+      throw Object.assign(new Error(`a página "${item.label}" abriu, mas não encontrei disciplinas nela${tit ? ` (título: ${tit})` : ''}`), { pagina: { url: r.url, html: r.html.slice(0, 400000) } });
     }
     return { em: new Date().toISOString(), fonte: item.label, comps };
   }

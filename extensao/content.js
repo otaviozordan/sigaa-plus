@@ -302,7 +302,7 @@
             S.curriculo = await N.carregarCurriculo(d.menu); buscouNaRede = true;
             await store.set('curriculo:' + (d.perfil.matricula || 'anon'), S.curriculo);
             toast(`${S.curriculo.comps.length} disciplinas lidas do currículo.`);
-          } catch (err) { S.currErro = err.message; }
+          } catch (err) { S.currErro = err.message; if (err.pagina) store.set('diag:curriculo', { em: new Date().toISOString(), ...err.pagina }); }
           finally { S.currCarregando = false; progresso(0); ir('desempenho', true); setTimeout(() => { const c = $('#curr'); c && c.scrollIntoView({ block: 'start' }); }, 30); }
           break;
         }
