@@ -502,6 +502,16 @@ table.tsig td.nu,table.tsig th.nu{background:color-mix(in srgb,var(--acs) 80%,tr
 .kc-sp circle{fill:var(--card);stroke:var(--ac);stroke-width:2;vector-effect:non-scaling-stroke}
 .kc-ax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--fade);font-variant-numeric:tabular-nums}
 .kmeta{margin:10px 2px 4px;font-size:13px;color:var(--mut)}
+.kc-2{grid-column:span 2}
+.kc-ch{width:100%;height:auto;display:block;margin-top:2px;overflow:visible}
+.kc-ch polyline{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.kc-ch circle{fill:var(--card);stroke-width:2.5}
+.kc-ch text{text-anchor:middle;font-family:inherit;font-variant-numeric:tabular-nums}
+.kc-ch text.v{font-size:13px;font-weight:700;fill:var(--tx)}.kc-ch text.s{font-size:11.5px;fill:var(--fade)}
+.kc-lk{all:unset;cursor:pointer;margin-top:auto;font-size:13px;font-weight:600;color:var(--ac)}.kc-lk:hover{text-decoration:underline}.kc-lk:focus-visible{outline:2px solid var(--ac)}
+.kc-pri .kc-v{color:#fff}.kc-bw{background:rgba(255,255,255,.25)}.kc-pri .kc-bw i{background:#fff}.kc-pri .kc-s{color:rgba(255,255,255,.85)}
+.curso-cols{margin-top:14px}.curso-cols .docs{flex-direction:column;align-items:flex-start;gap:8px;margin:0}
+@media (max-width:760px){.kc-2{grid-column:auto}}
 /* desempenho: cabeçalho */
 .dh{padding:20px 24px}
 .dh-g{display:flex;align-items:center;gap:28px;flex-wrap:wrap;position:relative;z-index:1}

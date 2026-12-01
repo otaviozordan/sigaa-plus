@@ -294,22 +294,22 @@
           if (r && r.jsf) N.postNovaAba(r.page, r.jsf.formId, r.jsf.params); else await N.abrirTurmaNoSigaa(d.turmas[S.tv.i]);
           buscouNaRede = true; toast('Abrindo no SIGAA em nova aba…'); break;
         }
-        case 'curr-falta': S.currSoFalta = el.checked; ir('desempenho', true); break;
+        case 'curr-falta': S.currSoFalta = el.checked; ir(S.view, true); break;
         case 'curr-carregar': {
           if (carregando) { toast('Espere a atualização dos dados terminar.'); break; }
-          S.currCarregando = true; S.currErro = ''; ir('desempenho', true); progresso(0.4);
+          S.currCarregando = true; S.currErro = ''; ir(S.view, true); progresso(0.4);
           try {
             S.curriculo = await N.carregarCurriculo(d.menu, d.perfil); buscouNaRede = true;
             if (S.curriculo.pagina) { store.set('diag:curriculo', { em: new Date().toISOString(), ok: true, ...S.curriculo.pagina }); delete S.curriculo.pagina; }
             await store.set('curriculo:' + (d.perfil.matricula || 'anon'), S.curriculo);
             toast(`${S.curriculo.comps.length} disciplinas lidas do currículo.`);
           } catch (err) { S.currErro = err.message; if (err.pagina) store.set('diag:curriculo', { em: new Date().toISOString(), ...err.pagina }); }
-          finally { S.currCarregando = false; progresso(0); ir('desempenho', true); setTimeout(() => { const c = $('#curr'); c && c.scrollIntoView({ block: 'start' }); }, 30); }
+          finally { S.currCarregando = false; progresso(0); ir(S.view, true); setTimeout(() => { const c = $('#curr'); c && c.scrollIntoView({ block: 'start' }); }, 30); }
           break;
         }
         case 'ir-sec': { const x = $('#' + el.dataset.id); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); break; }
-        case 'simidx-reset': S.pessoal.simIdx = {}; salvarPessoal(); ir('desempenho', true); break;
-        case 'simidx-todas': S.pessoal.simIdx = Object.fromEntries(d.turmas.map(t => [T.chaveT(t), +el.dataset.n])); salvarPessoal(); ir('desempenho', true); break;
+        case 'simidx-reset': S.pessoal.simIdx = {}; salvarPessoal(); ir(S.view, true); break;
+        case 'simidx-todas': S.pessoal.simIdx = Object.fromEntries(d.turmas.map(t => [T.chaveT(t), +el.dataset.n])); salvarPessoal(); ir(S.view, true); break;
         case 'fav': {
           const f = new Set(S.pessoal.favs); f.has(el.dataset.act) ? f.delete(el.dataset.act) : f.add(el.dataset.act);
           S.pessoal.favs = [...f]; salvarPessoal(); $('#lista-func').innerHTML = T.listaFuncoes(S); break;
@@ -497,7 +497,7 @@
       toast('Ajuste salvo.');
     } else if (el.dataset.equiv) {
       S.pessoal.equiv = { ...(S.pessoal.equiv || {}), [el.dataset.equiv]: el.value }; salvarPessoal();
-      ir('desempenho', true); toast(el.value ? 'Equivalência salva.' : 'Marcada como optativa livre.');
+      ir(S.view, true); toast(el.value ? 'Equivalência salva.' : 'Marcada como optativa livre.');
     } else if (el.dataset.cor) {
       S.pessoal.cores = { ...(S.pessoal.cores || {}), [el.dataset.cor]: el.value }; salvarPessoal(); aplicarCores(); toast('Cor salva.'); ir(S.view, true);
     } else if (el.dataset.hora) {

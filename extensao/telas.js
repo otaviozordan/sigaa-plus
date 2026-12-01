@@ -12,6 +12,7 @@ var SMT = (() => {
     notas: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
     simulador: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h.01M12 18h.01M16 18h.01',
     desempenho: 'M4 20V11M10 20V5M16 20v-6M3 20h18',
+    curso: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5M22 9v6',
     horario: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
     agenda: 'M4 5h16v16H4zM4 9h16M9 3v4M15 3v4M8 13h3M8 17h6',
     funcoes: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
@@ -25,7 +26,7 @@ var SMT = (() => {
 
   const VIEWS = [
     ['inicio', 'Início'], ['turmas', 'Turmas'], ['agenda', 'Agenda'], ['horario', 'Horário'], ['faltas', 'Faltas'],
-    ['notas', 'Notas'], ['desempenho', 'Desempenho'], ['semanas', 'Semanas'], ['funcoes', 'Funções do SIGAA'], ['ajustes', 'Ajustes'], ['sobre', 'Sobre'],
+    ['notas', 'Notas'], ['desempenho', 'Desempenho'], ['curso', 'Curso'], ['semanas', 'Semanas'], ['funcoes', 'Funções do SIGAA'], ['ajustes', 'Ajustes'], ['sobre', 'Sobre'],
   ];
   const nomeView = v => v === 'tv' ? 'Turma virtual' : (VIEWS.find(x => x[0] === v) || [, ''])[1];
 
@@ -602,39 +603,47 @@ var SMT = (() => {
     const n = a * 2 + (s - 1) + faltam - (d.sems.some(x => x.titulo === S.dados.periodo) ? 1 : 0);
     return { faltam, ritmo, fim: `${Math.floor(n / 2)}.${(n % 2) + 1}` };
   }
+  /** Gráfico de linha pequeno com o valor em cima de cada ponto e o semestre embaixo. */
+  function linhaSemestres(pts, cor) {
+    const W = 440, H = 120, T = 22, B = 24, L = 18, R = 18, xs = pts.map(s => s.media);
+    const lo = Math.min(...xs) - 0.5, hi = Math.max(...xs) + 0.5;
+    const X = i => L + (pts.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (pts.length - 1)), Y = v => T + (hi - v) / (hi - lo || 1) * (H - T - B);
+    const curto = s => s.replace(/^20(\d\d)/, '$1');
+    return `<svg class="kc-ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="Média por semestre: ${pts.map(s => `${esc(s.titulo)} ${f1(s.media)}`).join(', ')}">
+      <polyline points="${xs.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" style="stroke:${cor}"/>
+      ${xs.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i === xs.length - 1 ? 5 : 3.5}" style="stroke:${cor}${i === xs.length - 1 ? `;fill:${cor}` : ''}"/>
+        <text x="${X(i).toFixed(1)}" y="${(Y(v) - 10).toFixed(1)}" class="v">${f1(v)}</text><text x="${X(i).toFixed(1)}" y="${H - 6}" class="s">${esc(curto(pts[i].titulo))}</text>`).join('')}</svg>`;
+  }
   function heroDesempenho(S, d, m) {
     const p = S.dados.perfil, val = k => { const i = p.indices.find(x => x.k.toUpperCase() === k); return i ? N.num(i.v) : null; };
     const princ = ['IRA', 'MC', 'CR'].map(k => [k, val(k)]).filter(x => x[1] != null).slice(0, 2);
     if (!princ.length) princ.push(['Média', d.mediaGeral]);
     const av = avaliaIndice(princ[0][0], princ[0][1], 'nota');
-    const pct = p.pctInteg, prev = previsaoFormatura(S, d);
-    const pendObr = (p.integ || []).find(([k]) => /obrigat/i.test(k) && /pend/i.test(k));
     const n2 = v => v != null ? v.toFixed(2).replace('.', ',') : '—';
-    // evolução: linha das médias por semestre, com o primeiro e o último rotulados
-    let evo = '';
-    if (m.pts.length >= 2) {
-      const W = 220, H = 56, xs = m.pts.map(s => s.media), lo = Math.min(...xs) - 0.4, hi = Math.max(...xs) + 0.4;
-      const X = i => i * W / (xs.length - 1), Y = v => H - (v - lo) / (hi - lo || 1) * H;
-      const pts = xs.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-      const ult = m.pts[m.pts.length - 1];
-      evo = `<div class="kc"><span class="kc-k">Média por semestre</span>
-        <div class="kc-v">${f1(ult.media)}${m.tend != null ? ` <span class="kc-d ${m.tend >= 0 ? 'ok' : 'bad'}">${m.tend >= 0 ? '▲' : '▼'} ${f1(Math.abs(m.tend))}</span>` : ''}</div>
-        <svg class="kc-sp" viewBox="-6 -6 ${W + 12} ${H + 12}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/>${xs.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i === xs.length - 1 ? 4 : 2.5}"><title>${esc(m.pts[i].titulo)}: ${f1(v)}</title></circle>`).join('')}</svg>
-        <div class="kc-ax"><span>${esc(m.pts[0].titulo)}</span><span>${esc(ult.titulo)}</span></div></div>`;
-    }
-    const extra = [m.taxa != null ? `${m.taxa}% de aprovação` : '', m.melhorSem ? `melhor semestre: ${esc(m.melhorSem.titulo)} (${f1(m.melhorSem.media)})` : '', m.desvio != null ? `variação das notas ±${f1(m.desvio)}` : '', pl(d.sems.length, 'semestre')].filter(Boolean);
+    const evo = m.pts.length >= 2 ? `<div class="kc kc-2"><span class="kc-k">Média das notas finais por semestre${m.tend != null ? ` <span class="kc-d ${m.tend >= 0 ? 'ok' : 'bad'}">${m.tend >= 0 ? '▲' : '▼'} ${f1(Math.abs(m.tend))} no último</span>` : ''}</span>${linhaSemestres(m.pts, 'var(--ac)')}</div>` : '';
+    const pct = p.pctInteg;
+    const extra = [m.melhorSem ? `melhor semestre: ${esc(m.melhorSem.titulo)} (${f1(m.melhorSem.media)})` : '', m.desvio != null ? `variação das notas ±${f1(m.desvio)}` : '', pl(d.sems.length, 'semestre')].filter(Boolean);
     return `<div class="kstrip">
       <div class="kc kc-pri"><span class="kc-k">Seus índices</span>
         <div class="kc-idx">${princ.map(([k, v]) => `<div><b>${n2(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
         ${av ? `<span class="chip ${av[1]}">${av[0]}</span>` : ''}</div>
       ${evo}
-      ${pct != null ? `<div class="kc"><span class="kc-k">Curso concluído</span><div class="kc-v">${pct}%</div>
-        <div class="ig-bar"><i style="width:${pct}%"></i></div><span class="kc-s">${pendObr ? `faltam ${pendObr[1]} h obrigatórias` : '&nbsp;'}</span></div>` : ''}
-      ${prev && prev.fim ? `<div class="kc"><span class="kc-k">Formatura prevista</span><div class="kc-v">${esc(prev.fim)}</div>
-        <span class="kc-s">≈ ${pl(prev.faltam, 'semestre')} no seu ritmo (${f1(prev.ritmo)}% do curso por semestre)</span></div>` : ''}
+      <div class="kc"><span class="kc-k">Aprovação</span><div class="kc-v">${m.taxa != null ? m.taxa + '%' : '—'}</div><span class="kc-s">${m.tot.ap} de ${m.tot.ap + m.tot.rp} disciplinas fechadas</span>
+        ${pct != null ? `<button class="kc-lk" data-v="curso">Curso ${pct}% concluído →</button>` : ''}</div>
     </div><p class="kmeta">${extra.join(' · ')}</p>`;
   }
-  const navDesempenho = () => `<nav class="dnav" aria-label="Seções">${[['d-agora', 'Este semestre'], ['d-curso', 'Índices e curso'], ['d-hist', 'Histórico'], ['d-curr', 'Currículo']].map(([id, l]) => `<button class="dnav-b" data-a="ir-sec" data-id="${id}">${l}</button>`).join('')}</nav>`;
+  /** Faixa da tela Curso. */
+  function heroCurso(S, d) {
+    const p = S.dados.perfil, pct = p.pctInteg, prev = previsaoFormatura(S, d);
+    const pend = (p.integ || []).filter(([k]) => /pend/i.test(k)), tot = (p.integ || []).find(([k]) => /total/i.test(k));
+    const obr = pend.find(([k]) => /obrigat/i.test(k)), outras = pend.filter(x => x !== obr && x[1] > 0);
+    return `<div class="kstrip">
+      ${pct != null ? `<div class="kc kc-pri"><span class="kc-k">Curso concluído</span><div class="kc-v">${pct}%</div><div class="ig-bar kc-bw"><i style="width:${pct}%"></i></div><span class="kc-s">${tot ? `de ${tot[1]} h no currículo` : '&nbsp;'}</span></div>` : ''}
+      ${prev && prev.fim ? `<div class="kc"><span class="kc-k">Formatura prevista</span><div class="kc-v">${esc(prev.fim)}</div><span class="kc-s">≈ ${pl(prev.faltam, 'semestre')} no seu ritmo (${f1(prev.ritmo)}% do curso por semestre)</span></div>` : ''}
+      ${obr ? `<div class="kc"><span class="kc-k">Obrigatórias que faltam</span><div class="kc-v">${obr[1]} h</div><span class="kc-s">${outras.length ? outras.map(([k, v]) => `${esc(k.replace(/^CH\.?\s*/i, '').replace(/\s*pendente/i, '').toLowerCase())}: ${v} h`).join(' · ') : 'optativas e complementares em dia'}</span></div>` : ''}
+    </div>`;
+  }
+  const navDesempenho = () => `<nav class="dnav" aria-label="Seções">${[['d-agora', 'Este semestre'], ['d-curso', 'Índices'], ['d-hist', 'Histórico']].map(([id, l]) => `<button class="dnav-b" data-a="ir-sec" data-id="${id}">${l}</button>`).join('')}</nav>`;
   const secDesempenho = (id, t, sub) => `<div class="dsec" id="${id}"><h3>${esc(t)}</h3>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
 
   /* ---------- índices explicados ---------- */
@@ -667,7 +676,7 @@ var SMT = (() => {
   function integralizacao(S, d) {
     const p = S.dados.perfil, pct = p.pctInteg, integ = p.integ || [];
     if (pct == null && !integ.length) return '';
-    const tipoDe = k => /obrigat/i.test(k) ? 'obrigatória' : /optativ|eletiv/i.test(k) ? 'optativa' : /complement/i.test(k) ? 'complementar' : /total/i.test(k) ? 'total' : '';
+    const tipoDe = k => /obrigat/i.test(k) ? 'obrigatória' : /optativ|eletiv/i.test(k) ? 'optativa' : /complement/i.test(k) ? 'complementar' : /extens/i.test(k) ? 'extensão' : /total/i.test(k) ? 'total' : '';
     const pend = integ.filter(([k]) => /pend|falt|restant/i.test(k)), outras = integ.filter(x => !pend.includes(x));
     const fechados = d.sems.filter(s => s.titulo !== S.dados.periodo && s.aprov > 0).length;
     let prev = '';
@@ -679,7 +688,7 @@ var SMT = (() => {
       prev = `<div class="ig-prev">${ic('agenda')}<div><b>Formatura prevista ≈ ${esc(fim || `${faltam} semestres`)}</b><div class="small muted">No seu ritmo de ${f1(ritmo)}% do curso por semestre, faltam cerca de ${pl(faltam, 'semestre')}${fim ? ' (contando este)' : ''}.</div></div></div>`;
     }
     const maxP = Math.max(1, ...pend.map(x => x[1]));
-    return `<div class="card"><h3>${ic('desempenho')} Carga horária do curso${pct != null ? `<span class="r small muted">${pct}% concluído</span>` : ''}</h3>
+    return `<div class="card"><h3>${ic('desempenho')} Carga horária do curso</h3>
       ${pend.length ? `<div class="sec-t">Carga horária que falta</div>${pend.map(([k, v]) => `<div class="hb" title="${esc(k)}"><span class="nm" style="width:110px">${esc(tipoDe(k) || k)}</span><span class="tr"><i style="width:${100 * v / maxP}%;background:${v ? 'var(--warn)' : 'var(--ok)'}"></i></span><span class="small" style="width:64px;text-align:right"><b>${v}</b> h</span></div>`).join('')}` : ''}
       ${outras.length ? `<div class="sec-t">Outros dados</div>${outras.map(([k, v]) => `<div class="row small"><span class="grow">${esc(k)}</span><b>${v} h</b></div>`).join('')}` : ''}</div>`;
   }
@@ -800,6 +809,18 @@ var SMT = (() => {
       <p class="small fade" style="margin:10px 0 0">Estimativa: parte do valor oficial que o SIGAA mostra hoje e soma as notas deste semestre${m.itens.some(x => x.w !== 1) ? ', com peso pela carga horária de cada disciplina' : ''}. Abaixo de ${f1(m.aprov)} conta como reprovação. O valor oficial só sai quando o SIGAA fechar o semestre.</p></div>`;
   }
 
+  /** Tela Curso: integralização, formatura, currículo com equivalências e documentos. */
+  function vCurso(S) {
+    const d = N.desempenho(S.dados, sitClass), p = S.dados.perfil;
+    const curso = ((p.campos || []).find(c => /^curso/i.test(c[0])) || [])[1] || '';
+    const [cNome, ...cResto] = curso.split('/'), cFmt = curso ? [titulo(cNome), ...(cResto.join('/').split(/\s+-\s+/))].filter(Boolean).join(' · ') : 'Seu curso';
+    let h = `<h2>Curso</h2><p class="sub">${esc(cFmt)}${((p.campos || []).find(c => /^entrada/i.test(c[0])) || [])[1] ? ' · entrada em ' + esc(p.campos.find(c => /^entrada/i.test(c[0]))[1]) : ''}</p>`;
+    h += heroCurso(S, d);
+    const ch = integralizacao(S, d);
+    h += `<div class="cols curso-cols">${ch}${atalhosDocumentos(S) ? `<div class="card">${atalhosDocumentos(S)}</div>` : ''}</div>`;
+    h += curriculo(S, d);
+    return h;
+  }
   function vDesempenho(S) {
     const d = N.desempenho(S.dados, sitClass), p = S.dados.perfil;
     if (!d.sems.length) return `<h2>Desempenho</h2><div class="card muted">${S.dados.parcial ? 'Carregando notas…' : 'Sem notas para analisar.'}</div>`;
@@ -815,7 +836,7 @@ var SMT = (() => {
     h0 = heroDesempenho(S, d, { pts, taxa, tot, tend, fech, melhorSem, desvio });
     let h = `<h2>Desempenho</h2><p class="sub">Como você está indo no curso, semestre a semestre.</p>` + h0 + navDesempenho(S);
     h += secDesempenho('d-agora', 'Este semestre', S.dados.periodo) + semestreAtual(S) + simIndices(S);
-    { const a = indicesExplicados(S), b = integralizacao(S, d); if (a || b) h += secDesempenho('d-curso', 'Índices e curso', 'o que cada número quer dizer') + (a && b ? `<div class="cols">${a}${b}</div>` : a + b); }
+    { const a = indicesExplicados(S); if (a) h += secDesempenho('d-curso', 'Índices', 'o que cada número quer dizer') + a; }
     h += secDesempenho('d-hist', 'Histórico', pl(d.sems.length, 'semestre'));
     // gráfico de linha (série única: sem legenda; título nomeia)
     if (pts.length >= 1) {
@@ -844,8 +865,6 @@ var SMT = (() => {
     const rep = d.sems.flatMap(s => s.linhas.filter(l => sitClass(l.sit) === 's-bad').map(l => ({ ...l, sem: s.titulo })));
     h += `<div class="card"><h3>Melhores notas</h3>${top.map(l => `<div class="row"><div class="grow">${esc(titulo(l.nome))} <span class="fade small">${esc(l.sem)}</span></div><b>${f1(l.nota)}</b></div>`).join('') || vazio('—')}
       ${rep.length ? `<h3 style="margin-top:14px">Reprovações / trancamentos</h3>${rep.map(l => `<div class="row"><div class="grow">${esc(titulo(l.nome))} <span class="fade small">${esc(l.sem)}</span></div><span class="sit s-bad">${esc(l.sit)}</span></div>`).join('')}` : ''}</div></div>`;
-    h += secDesempenho('d-curr', 'Currículo', 'o que já foi feito e o que falta') + curriculo(S, d);
-    { const docs = atalhosDocumentos(S); if (docs) h += `<div class="card">${docs}</div>`; }
     return h;
   }
 
@@ -1164,7 +1183,7 @@ var SMT = (() => {
       <div class="tv">${menu ? `<nav class="tvm" aria-label="Menu da turma">${menu}</nav>` : ''}<div class="tv-p">${corpo}</div></div>`;
   }
 
-  const TELAS = { tv: vTurmaVirtual, inicio: vInicio, turmas: vTurmas, semanas: vSemanas, faltas: vFaltas, notas: vNotas, desempenho: vDesempenho, horario: vHorario, agenda: vAgenda, funcoes: vFuncoes, ajustes: vAjustes, sobre: vSobre };
+  const TELAS = { tv: vTurmaVirtual, inicio: vInicio, turmas: vTurmas, semanas: vSemanas, faltas: vFaltas, notas: vNotas, desempenho: vDesempenho, curso: vCurso, horario: vHorario, agenda: vAgenda, funcoes: vFuncoes, ajustes: vAjustes, sobre: vSobre };
 
   /** Esqueleto mostrado enquanto não há nenhum dado. */
   const esqueleto = (msg, p) => `<div class="load"><div class="msg b">${esc(msg)}</div><div class="pg"><i style="width:${Math.round((p || 0) * 100)}%"></i></div><div class="small">Na primeira vez leva uns segundos: o SIGAA só mostra a frequência entrando em cada turma.<br>Depois disso o painel abre na hora.</div></div>
