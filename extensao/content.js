@@ -307,6 +307,7 @@
           finally { S.currCarregando = false; progresso(0); ir('desempenho', true); setTimeout(() => { const c = $('#curr'); c && c.scrollIntoView({ block: 'start' }); }, 30); }
           break;
         }
+        case 'ir-sec': { const x = $('#' + el.dataset.id); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); break; }
         case 'simidx-reset': S.pessoal.simIdx = {}; salvarPessoal(); ir('desempenho', true); break;
         case 'simidx-todas': S.pessoal.simIdx = Object.fromEntries(d.turmas.map(t => [T.chaveT(t), +el.dataset.n])); salvarPessoal(); ir('desempenho', true); break;
         case 'fav': {
@@ -494,6 +495,9 @@
       if (k === 'saudacao' || k === 'apelido' || k === 'saudacaoEmoji' || k === 'saudacaoTexto') ir('ajustes', true);
       if (k === 'inicio' || k === 'fim') { await prepararModelo(false); ir('ajustes', true); }
       toast('Ajuste salvo.');
+    } else if (el.dataset.equiv) {
+      S.pessoal.equiv = { ...(S.pessoal.equiv || {}), [el.dataset.equiv]: el.value }; salvarPessoal();
+      ir('desempenho', true); toast(el.value ? 'Equivalência salva.' : 'Marcada como optativa livre.');
     } else if (el.dataset.cor) {
       S.pessoal.cores = { ...(S.pessoal.cores || {}), [el.dataset.cor]: el.value }; salvarPessoal(); aplicarCores(); toast('Cor salva.'); ir(S.view, true);
     } else if (el.dataset.hora) {
