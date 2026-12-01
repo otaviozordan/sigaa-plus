@@ -86,7 +86,9 @@ var SMN = (() => {
   const portalUrl = () => origem() + '/sigaa/portais/discente/discente.jsf';
 
   async function fetchDoc(url, opts = {}) {
-    const r = await fetch(url, { credentials: 'include', ...opts });
+    let r;
+    try { r = await fetch(url, { credentials: 'include', ...opts }); }
+    catch (e) { throw Object.assign(new Error(`${e.message} (${opts.method || 'GET'} ${url})`), { rede: true, url }); }
     const buf = await r.arrayBuffer();
     const cs = ((/charset=([^;]+)/i.exec(r.headers.get('content-type') || '') || [])[1] || 'iso-8859-1').trim();
     let html; try { html = new TextDecoder(cs).decode(buf); } catch { html = new TextDecoder('iso-8859-1').decode(buf); }
@@ -107,7 +109,16 @@ var SMN = (() => {
   /** Submete um form JSF de uma página já buscada, com parâmetros extras. */
   async function postForm(page, formId, extra) {
     const { campos, action } = camposDoForm(page, formId, extra);
-    return fetchDoc(action, { method: 'POST', body: new URLSearchParams(campos), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    const opts = { method: 'POST', body: new URLSearchParams(campos), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
+    try { return await fetchDoc(action, opts); }
+    catch (e) {
+      if (!e.rede) throw e;
+      // o SIGAA às vezes redireciona para http:// e o Chrome bloqueia; manda de novo sem seguir e lê a página por https
+      const r = await fetch(action, { credentials: 'include', ...opts, redirect: 'manual' }).catch(() => null);
+      if (!r || (r.type !== 'opaqueredirect' && r.status !== 0)) throw e;
+      const destino = new URL(new URL(action).pathname, origem()).href;
+      return fetchDoc(destino);
+    }
   }
 
   /** Mesmo POST, mas como navegação real numa nova aba. */
@@ -252,6 +263,7 @@ var SMN = (() => {
     const campo = n => ((perfil && perfil.campos) || []).find(c => norm(c[0]).startsWith(n));
     const curso = (campo('CURSO') || [])[1] || '', entrada = (campo('ENTRADA') || [])[1] || '';
     const sem = s => norm(s).replace(/[^A-Z0-9]+/g, ' ').trim();
+    const etapa = async (nome, fn) => { try { return await fn(); } catch (e) { if (e.pagina) throw e; throw falha(`${nome}: ${e.message}. Passos até aqui: ${passos.join(' › ') || 'nenhum'}`); } };
 
     // 1) formulário de busca
     const fb = pag.doc.querySelector('select[name$=":curso"]') && pag.doc.querySelector('select[name$=":curso"]').form;
@@ -263,7 +275,7 @@ var SMN = (() => {
       if (!op) throw falha(`não achei o curso "${curso}" na lista do SIGAA`);
       passos.push('curso: ' + clean(op.textContent));
       const base = [[pre + 'checkCurso', 'on'], [pre + 'curso', op.value]];
-      pag = await postForm(pag, fb.id, base); // o onchange do SIGAA faz submit() para carregar as matrizes
+      pag = await etapa('ao escolher o curso', () => postForm(pag, fb.id, base)); // o onchange do SIGAA faz submit() para carregar as matrizes
       const f2 = pag.doc.getElementById(fb.id);
       const extra = [...base];
       const selM = f2 && f2.querySelector('select[name$=":matriz"]');
@@ -275,7 +287,7 @@ var SMN = (() => {
       }
       const bt = f2 && [...f2.querySelectorAll('input[type=submit], button')].find(b => /buscar/i.test(b.value || b.textContent));
       if (bt && bt.name) extra.push([bt.name, bt.value || 'Buscar']);
-      pag = await postForm(f2 ? pag : pag, fb.id, extra);
+      pag = await etapa('ao clicar em Buscar', () => postForm(pag, fb.id, extra));
       passos.push('buscou');
     }
 
