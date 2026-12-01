@@ -236,29 +236,71 @@ var SMN = (() => {
     if (e !== 'ok') throw Object.assign(new Error(e === 'login' ? 'sua sessão do SIGAA expirou, entre de novo' : e), { estado: e });
     return { page: { url: r.url, html, doc } };
   }
-  /** Lê a estrutura curricular do curso (menu Ensino › Consultar Estrutura Curricular). */
-  async function carregarCurriculo(menu) {
+  /**
+   * Lê a estrutura curricular do curso. No SIGAA da UNIFEI o menu abre um formulário de busca
+   * (Curso › Matriz › Buscar); o SIGAA+ preenche com o curso do perfil, escolhe a matriz do turno,
+   * busca e abre o relatório da estrutura mais adequada ao ano de entrada.
+   */
+  async function carregarCurriculo(menu, perfil) {
     const item = menu.find(m => /estrutura curricular/i.test(m.label)) || menu.find(m => /curr[íi]culo|curricular/i.test(m.label + ' ' + m.act));
     if (!item) throw new Error('não achei "Consultar Estrutura Curricular" no menu do SIGAA. Itens com "curr": ' + (menu.filter(m => /curr/i.test(m.label)).map(m => m.label).join(', ') || 'nenhum'));
-    const r = /#\{/.test(item.act)
+    let pag = /#\{/.test(item.act)
       ? await postForm(await abrirPortal(), 'menu:form_menu_discente', [['jscook_action', item.act]])
       : await fetchDoc(new URL(item.act, origem()).href);
-    let comps = SM.parseCurriculo(r.doc), pag = r;
-    // às vezes abre uma lista de estruturas/matrizes: segue o link "relatório/visualizar/detalhar" da primeira
-    for (let k = 0; !comps.length && k < 2; k++) {
-      const links = [...pag.doc.querySelectorAll('a[onclick], input[onclick], button[onclick]')].map(a => ({ a, jsf: SM.jsfParams(a.getAttribute('onclick')), t: clean([a.textContent, a.getAttribute('title'), a.getAttribute('value'), ...[...a.querySelectorAll('img')].map(i => (i.getAttribute('title') || '') + ' ' + (i.getAttribute('alt') || ''))].join(' ')) }))
-        .filter(x => x.jsf && !x.a.closest('#menu\\:form_menu_discente, [id="menu:form_menu_discente"]'));
-      const alvo = links.find(x => /relat[óo]rio|visualizar|detalhar|exibir|estrutura/i.test(x.t)) || (links.length === 1 ? links[0] : null);
-      if (!alvo) break;
-      try { pag = await postForm(pag, alvo.jsf.formId, alvo.jsf.params); comps = SM.parseCurriculo(pag.doc); } catch { break; }
+    const passos = [];
+    const falha = msg => Object.assign(new Error(msg), { pagina: { url: pag.url, html: pag.html.slice(0, 400000), passos } });
+    const campo = n => ((perfil && perfil.campos) || []).find(c => norm(c[0]).startsWith(n));
+    const curso = (campo('CURSO') || [])[1] || '', entrada = (campo('ENTRADA') || [])[1] || '';
+    const sem = s => norm(s).replace(/[^A-Z0-9]+/g, ' ').trim();
+
+    // 1) formulário de busca
+    const fb = pag.doc.querySelector('select[name$=":curso"]') && pag.doc.querySelector('select[name$=":curso"]').form;
+    if (fb && fb.id) {
+      if (!curso) throw falha('o SIGAA pede para escolher o curso, e não achei o seu curso no perfil');
+      const selC = fb.querySelector('select[name$=":curso"]'), pre = fb.id + ':';
+      const alvoC = sem(curso), ops = [...selC.options].filter(o => o.value && o.value !== '0');
+      const op = ops.find(o => sem(o.textContent) === alvoC) || ops.filter(o => alvoC.startsWith(sem(o.textContent))).sort((a, b) => b.textContent.length - a.textContent.length)[0];
+      if (!op) throw falha(`não achei o curso "${curso}" na lista do SIGAA`);
+      passos.push('curso: ' + clean(op.textContent));
+      const base = [[pre + 'checkCurso', 'on'], [pre + 'curso', op.value]];
+      pag = await postForm(pag, fb.id, base); // o onchange do SIGAA faz submit() para carregar as matrizes
+      const f2 = pag.doc.getElementById(fb.id);
+      const extra = [...base];
+      const selM = f2 && f2.querySelector('select[name$=":matriz"]');
+      if (selM) {
+        const ms = [...selM.options].filter(o => o.value && o.value !== '0');
+        const turno = (/-\s*([A-Z]{1,3})\s*$/.exec(curso) || [])[1];
+        const m = ms.length === 1 ? ms[0] : turno ? ms.find(o => new RegExp('\\b' + turno + '\\b').test(norm(o.textContent))) : null;
+        if (m) { extra.push([pre + 'checkMatriz', 'on'], [pre + 'matriz', m.value]); passos.push('matriz: ' + clean(m.textContent)); }
+      }
+      const bt = f2 && [...f2.querySelectorAll('input[type=submit], button')].find(b => /buscar/i.test(b.value || b.textContent));
+      if (bt && bt.name) extra.push([bt.name, bt.value || 'Buscar']);
+      pag = await postForm(f2 ? pag : pag, fb.id, extra);
+      passos.push('buscou');
     }
-    if (pag !== r && !comps.length) r.html = pag.html;
+
+    // 2) lista de estruturas: abre o relatório (a do ano de entrada, ou a mais recente)
+    let comps = pag.doc.querySelector('select[name$=":curso"]') ? [] : SM.parseCurriculo(pag.doc);
+    for (let k = 0; comps.length < 5 && k < 2; k++) {
+      const links = [...pag.doc.querySelectorAll('a[onclick], input[onclick], button[onclick]')].map(a => ({ a, jsf: SM.jsfParams(a.getAttribute('onclick')), t: clean([a.textContent, a.getAttribute('title'), a.getAttribute('value'), ...[...a.querySelectorAll('img')].map(i => (i.getAttribute('title') || '') + ' ' + (i.getAttribute('alt') || ''))].join(' ')) }))
+        .filter(x => x.jsf && !x.a.closest('[id="menu:form_menu_discente"]') && !/cancelar|voltar/i.test(x.t));
+      const rels = links.filter(x => /relat[óo]rio|visualizar|detalhar|exibir/i.test(x.t));
+      const cands = rels.length ? rels : links.length === 1 ? links : [];
+      if (!cands.length) break;
+      const anoE = parseFloat(entrada) || 9999;
+      const anoDe = x => { const tr = x.a.closest('tr'); const ys = ((tr ? [...tr.cells].map(c => c.textContent).join(' ') : '').match(/\b(19|20)\d{2}(?:\.\d)?\b/g) || []).map(parseFloat); return ys.length ? Math.max(...ys) : null; };
+      const comAno = cands.map(x => ({ ...x, ano: anoDe(x) }));
+      const ate = comAno.filter(x => x.ano != null && x.ano <= anoE).sort((a, b) => b.ano - a.ano);
+      const alvo = ate[0] || comAno.filter(x => x.ano != null).sort((a, b) => b.ano - a.ano)[0] || comAno[0];
+      passos.push(`abriu "${alvo.t.slice(0, 40)}"${alvo.ano ? ' (' + alvo.ano + ')' : ''} entre ${cands.length}`);
+      try { pag = await postForm(pag, alvo.jsf.formId, alvo.jsf.params); comps = SM.parseCurriculo(pag.doc); } catch (e) { passos.push('erro: ' + e.message); break; }
+    }
     try { await fetchDoc(portalUrl()); } catch { }
     if (!comps.length) {
-      const tit = clean((r.doc.querySelector('h2, .descricaoOperacao, title') || {}).textContent || '').slice(0, 100);
-      throw Object.assign(new Error(`a página "${item.label}" abriu, mas não encontrei disciplinas nela${tit ? ` (título: ${tit})` : ''}`), { pagina: { url: r.url, html: r.html.slice(0, 400000) } });
+      const tit = clean((pag.doc.querySelector('h2, .descricaoOperacao, caption') || {}).textContent || '').slice(0, 100);
+      throw falha(`não encontrei as disciplinas${tit ? ` (página: ${tit})` : ''}. Passos: ${passos.join(' › ') || 'nenhum'}`);
     }
-    return { em: new Date().toISOString(), fonte: item.label, comps };
+    return { em: new Date().toISOString(), fonte: item.label, passos, comps };
   }
   async function abrirMenuNoSigaa(act) {
     if (!/#\{/.test(act)) { window.open(new URL(act, origem()).href, '_blank'); return; }

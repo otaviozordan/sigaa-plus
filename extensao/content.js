@@ -299,7 +299,7 @@
           if (carregando) { toast('Espere a atualização dos dados terminar.'); break; }
           S.currCarregando = true; S.currErro = ''; ir('desempenho', true); progresso(0.4);
           try {
-            S.curriculo = await N.carregarCurriculo(d.menu); buscouNaRede = true;
+            S.curriculo = await N.carregarCurriculo(d.menu, d.perfil); buscouNaRede = true;
             await store.set('curriculo:' + (d.perfil.matricula || 'anon'), S.curriculo);
             toast(`${S.curriculo.comps.length} disciplinas lidas do currículo.`);
           } catch (err) { S.currErro = err.message; if (err.pagina) store.set('diag:curriculo', { em: new Date().toISOString(), ...err.pagina }); }
