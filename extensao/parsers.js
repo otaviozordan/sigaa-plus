@@ -337,9 +337,12 @@ var SM = (() => {
     const out = [], vistos = new Set();
     let per = '', tipo = 'obrigatória';
     const cabecalho = t => {
-      const m = PER.exec(t); if (m) per = m[1] || m[2];
-      if (/optativ|eletiv/i.test(t)) { tipo = 'optativa'; if (!m) per = ''; }
-      else if (/complementar/i.test(t)) { tipo = 'complementar'; if (!m) per = ''; }
+      const m = PER.exec(t);
+      // período numerado = parte obrigatória da estrutura (cabeçalhos de resumo com "CH complementar" não contam)
+      if (m) { per = m[1] || m[2]; tipo = /optativ|eletiv/i.test(t) ? 'optativa' : 'obrigatória'; return; }
+      if (/\bch\b|carga hor|m[íi]n\.?|total/i.test(t)) return;
+      if (/optativ|eletiv/i.test(t)) { tipo = 'optativa'; per = ''; }
+      else if (/complementar/i.test(t)) { tipo = 'complementar'; per = ''; }
       else if (/obrigat/i.test(t)) tipo = 'obrigatória';
     };
     doc.querySelectorAll('caption, h2, h3, h4, legend, tr').forEach(el => {

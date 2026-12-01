@@ -340,7 +340,7 @@ var SMN = (() => {
       const tit = clean((pag.doc.querySelector('h2, .descricaoOperacao, caption') || {}).textContent || '').slice(0, 100);
       throw falha(`não encontrei as disciplinas${tit ? ` (página: ${tit})` : ''}. Passos: ${passos.join(' › ') || 'nenhum'}`);
     }
-    return { em: new Date().toISOString(), fonte: item.label, passos, comps };
+    return { em: new Date().toISOString(), fonte: item.label, passos, comps, pagina: { url: pag.url, html: pag.html.slice(0, 400000), passos } };
   }
   async function abrirMenuNoSigaa(act) {
     if (!/#\{/.test(act)) { window.open(new URL(act, origem()).href, '_blank'); return; }
