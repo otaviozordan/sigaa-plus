@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>SIGAA+ — o seu SIGAA, organizado</title>
+<style>
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "Segoe UI", system-ui, sans-serif; color: #1b2233; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pg { width: 1280px; height: 720px; position: relative; overflow: hidden; page-break-after: always; background: #f4f6fb; padding: 56px 60px; display: grid; grid-template-columns: 330px 1fr; gap: 44px; align-items: center; }
+.pg:last-child { page-break-after: auto; }
+.tag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #2457d6; margin-bottom: 14px; }
+h1 { font-size: 40px; line-height: 1.1; margin: 0 0 16px; letter-spacing: -.02em; }
+h2 { font-size: 33px; line-height: 1.12; margin: 0 0 16px; letter-spacing: -.015em; }
+p { font-size: 17px; line-height: 1.5; margin: 0 0 14px; color: #3d4659; }
+ul { margin: 6px 0 0; padding: 0; list-style: none; }
+li { font-size: 16px; line-height: 1.45; color: #2c3445; padding: 7px 0 7px 26px; position: relative; }
+li::before { content: ""; position: absolute; left: 4px; top: 15px; width: 9px; height: 9px; border-radius: 3px; background: linear-gradient(135deg, #2457d6, #6a4fe0); }
+li b { color: #1b2233; }
+.shot { width: 100%; border-radius: 14px; box-shadow: 0 18px 50px rgba(30, 45, 90, .22), 0 0 0 1px rgba(30, 45, 90, .08); display: block; }
+.stack { position: relative; height: 560px; }
+.stack .a { position: absolute; left: 0; top: 0; width: 82%; }
+.stack .b { position: absolute; right: 0; bottom: 0; width: 62%; }
+.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pn { position: absolute; right: 30px; bottom: 20px; font-size: 12px; color: #8a93a8; }
+.marca { position: absolute; left: 60px; bottom: 20px; font-size: 12px; color: #8a93a8; }
+.marca b { color: #2457d6; }
+kbd { font: 600 13px "Segoe UI", sans-serif; background: #fff; border: 1px solid #cfd6e4; border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; }
+
+/* capa */
+.capa { background: linear-gradient(135deg, #1d47c4 0%, #5b3fd6 60%, #8a4fe0 100%); color: #fff; grid-template-columns: 430px 1fr; }
+.capa h1 { font-size: 54px; color: #fff; }
+.capa p { color: #e3e8ff; font-size: 19px; }
+.logo { display: flex; align-items: center; gap: 12px; margin-bottom: 30px; font-weight: 700; font-size: 22px; }
+.logo span { width: 46px; height: 46px; border-radius: 12px; background: rgba(255,255,255,.18); display: grid; place-items: center; font-size: 17px; }
+.pill { display: inline-block; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); border-radius: 99px; padding: 6px 13px; font-size: 14px; margin: 4px 6px 0 0; }
+.capa .shot { box-shadow: 0 24px 70px rgba(10, 10, 60, .45); }
+.capa .marca, .capa .pn { color: #cdd5ff; }
+
+/* fim */
+.fim { grid-template-columns: 1fr 1fr; align-items: start; padding-top: 70px; }
+.passo { display: grid; grid-template-columns: 38px 1fr; gap: 14px; margin-bottom: 18px; }
+.passo i { font-style: normal; width: 34px; height: 34px; border-radius: 50%; background: #2457d6; color: #fff; font-weight: 700; display: grid; place-items: center; }
+.passo div { font-size: 16px; line-height: 1.45; color: #2c3445; padding-top: 5px; }
+.box { background: #fff; border-radius: 16px; padding: 26px 28px; box-shadow: 0 10px 30px rgba(30,45,90,.08); border: 1px solid #e3e8f2; }
+.box h3 { margin: 0 0 12px; font-size: 19px; }
+.link { display: block; margin-top: 14px; font: 600 15px "Segoe UI", sans-serif; color: #2457d6; word-break: break-all; }
+</style></head><body>
+
+<!-- 1 capa -->
+<section class="pg capa">
+  <div>
+    <div class="logo"><span>S+</span>SIGAA+</div>
+    <h1>O seu SIGAA, organizado num painel só.</h1>
+    <p>Extensão gratuita para quem estuda na UNIFEI. Notas, faltas, horário, agenda e o andamento do curso, tudo numa tela rápida e fácil de ler.</p>
+    <div><span class="pill">Chrome</span><span class="pill">Edge</span><span class="pill">Firefox</span><span class="pill">Grátis</span></div>
+  </div>
+  <img class="shot" src="../prints/01-inicio.png">
+  <div class="marca">Todas as telas desta apresentação usam uma aluna fictícia.</div>
+</section>
+
+<!-- 2 como funciona -->
+<section class="pg">
+  <div>
+    <span class="tag">Como funciona</span>
+    <h2>Entre no SIGAA como sempre. Aparece um botão novo.</h2>
+    <ul>
+      <li>Clique em <b>📚 SIGAA+</b> no canto da tela ou aperte <kbd>Alt</kbd>+<kbd>S</kbd>.</li>
+      <li>O painel lê as mesmas páginas que você abriria uma a uma: turmas, notas, frequência, atividades.</li>
+      <li><b>Não pede senha.</b> Usa o login que você já fez, e nada sai do seu navegador além das consultas ao próprio SIGAA.</li>
+      <li>Depois da primeira leitura, o painel abre na hora.</li>
+    </ul>
+  </div>
+  <img class="shot" src="../prints/00-botao.png">
+  <div class="pn">2</div>
+</section>
+
+<!-- 3 início -->
+<section class="pg">
+  <div>
+    <span class="tag">Início</span>
+    <h2>O seu dia, logo que você abre.</h2>
+    <ul>
+      <li><b>Aulas de hoje</b>, com a aula de agora em destaque e a sala.</li>
+      <li><b>Alertas</b>: quando está perto do limite de faltas ou precisa de nota alta.</li>
+      <li><b>Novidades da semana</b>: notas e faltas que acabaram de sair.</li>
+      <li><b>Próximas provas</b> e entregas, com contagem regressiva.</li>
+      <li>Dá para esconder blocos e arrastar os cartões para mudar a ordem.</li>
+    </ul>
+  </div>
+  <img class="shot" src="../prints/01b-inicio-cards.png">
+  <div class="pn">3</div>
+</section>
+
+<!-- 4 turmas -->
+<section class="pg">
+  <div>
+    <span class="tag">Turmas</span>
+    <h2>Cada disciplina num cartão.</h2>
+    <ul>
+      <li>Notas por unidade, faltas usadas e quantas ainda pode ter.</li>
+      <li><b>Plano de avaliações</b> da turma virtual, com os pesos. Quando o professor não informa os pesos, o SIGAA+ deduz pelas notas.</li>
+      <li>A nota mínima que falta para fechar a média aparece na própria tabela.</li>
+      <li>Anotações pessoais por matéria e botões para o <b>Google Agenda</b>.</li>
+      <li>Abre a turma virtual sem sair do painel.</li>
+    </ul>
+  </div>
+  <div class="stack"><img class="shot a" src="../prints/02-turmas.png"><img class="shot b" src="../prints/02b-turma-detalhes.png"></div>
+  <div class="pn">4</div>
+</section>
+
+<!-- 5 notas -->
+<section class="pg">
+  <div>
+    <span class="tag">Notas</span>
+    <h2>Quanto falta para passar?</h2>
+    <ul>
+      <li>Resumo de todas as matérias, da mais arriscada para a mais tranquila.</li>
+      <li>Frases diretas: <b>"Para fechar média 6,0, tire pelo menos 8,0 em N2"</b> ou <b>"Média garantida"</b>.</li>
+      <li>Tabela no mesmo formato da turma virtual, com as notas baixas em vermelho.</li>
+      <li>Histórico de todos os semestres, com busca e exportação para planilha (CSV).</li>
+    </ul>
+  </div>
+  <img class="shot" src="../prints/06-notas.png">
+  <div class="pn">5</div>
+</section>
+
+<!-- 6 faltas -->
+<section class="pg">
+  <div>
+    <span class="tag">Faltas</span>
+    <h2>Quantas faltas ainda dá para ter.</h2>
+    <ul>
+      <li>Para cada matéria: <b>quantas aulas ainda pode faltar</b> e quantos dias de aula isso dá.</li>
+      <li>Barrinha de "vidas": cada bloco é uma falta permitida.</li>
+      <li>Porcentagem de presença e o mapa aula por aula, mês a mês.</li>
+      <li>Ordenado pela matéria com menos folga.</li>
+    </ul>
+  </div>
+  <img class="shot" src="../prints/05-faltas.png">
+  <div class="pn">6</div>
+</section>
+
+<!-- 7 horário -->
+<section class="pg">
+  <div>
+    <span class="tag">Horário</span>
+    <h2>A grade da semana, nos horários da UNIFEI.</h2>
+    <ul>
+      <li>Traduz os códigos do SIGAA (<b>24M45</b>, <b>35T12</b>…) para dia, hora e sala.</li>
+      <li>Destaca a aula que está acontecendo agora.</li>
+      <li>Mostra as aulas práticas em datas específicas e quantas ainda faltam.</li>
+      <li>Um clique salva todas as aulas no <b>Google Agenda</b>, com lembrete.</li>
+    </ul>
+  </div>
+  <img class="shot" src="../prints/04-horario.png">
+  <div class="pn">7</div>
+</section>
+
+<!-- 8 agenda -->
+<section class="pg">
+  <div>
+    <span class="tag">Agenda</span>
+    <h2>Provas, entregas e suas tarefas no mesmo calendário.</h2>
+    <ul>
+      <li>Junta as atividades do SIGAA, as aulas práticas e as <b>suas próprias tarefas</b>.</li>
+      <li>Filtros por tipo e por turma.</li>
+      <li>Marque tarefas como feitas; elas ficam salvas no seu navegador.</li>
+      <li>Exporte tudo para o <b>Google Agenda</b>.</li>
+    </ul>
+  </div>
+  <img class="shot" src="../prints/03-agenda.png">
+  <div class="pn">8</div>
+</section>
+
+<!-- 9 desempenho -->
+<section class="pg">
+  <div>
+    <span class="tag">Desempenho</span>
+    <h2>Como você está indo, semestre a semestre.</h2>
+    <ul>
+      <li>IRA e MC em destaque e a evolução da média por semestre.</li>
+      <li><b>Simulador de índices</b>: arraste as notas deste semestre e veja como o IRA e a MC ficariam.</li>
+      <li>Cada índice do SIGAA explicado em português claro.</li>
+      <li>Taxa de aprovação, melhores notas e desempenho por área.</li>
+    </ul>
+  </div>
+  <div class="stack"><img class="shot a" src="../prints/07-desempenho.png"><img class="shot b" src="../prints/07b-simulador.png"></div>
+  <div class="pn">9</div>
+</section>
+
+<!-- 10 curso -->
+<section class="pg">
+  <div>
+    <span class="tag">Curso</span>
+    <h2>Quanto falta para se formar.</h2>
+    <ul>
+      <li>Porcentagem do curso concluída e <b>previsão de formatura</b> no seu ritmo.</li>
+      <li>Carga horária que falta: obrigatória, optativa e complementar.</li>
+      <li>O <b>currículo inteiro</b> por período: feita, cursando, reprovada ou falta.</li>
+      <li>Matérias cursadas com outro código contam sozinhas quando o nome é o mesmo, e você escolhe a equivalência das outras.</li>
+    </ul>
+  </div>
+  <div class="stack"><img class="shot a" src="../prints/08-curso.png"><img class="shot b" src="../prints/08b-curriculo.png"></div>
+  <div class="pn">10</div>
+</section>
+
+<!-- 11 semanas -->
+<section class="pg">
+  <div>
+    <span class="tag">Semanas</span>
+    <h2>O semestre inteiro, semana a semana.</h2>
+    <ul>
+      <li>Uma faixa com todas as semanas: onde teve falta, nota ou prova.</li>
+      <li>Em cada semana, o que aconteceu e o que vem por aí.</li>
+      <li>O SIGAA não diz quando cada nota saiu; o SIGAA+ anota a data em que viu cada uma pela primeira vez.</li>
+    </ul>
+  </div>
+  <img class="shot" src="../prints/09-semanas.png">
+  <div class="pn">11</div>
+</section>
+
+<!-- 12 extras -->
+<section class="pg" style="grid-template-columns: 300px 1fr">
+  <div>
+    <span class="tag">E mais</span>
+    <h2>Atalhos e tema escuro.</h2>
+    <ul>
+      <li><kbd>Ctrl</kbd>+<kbd>K</kbd> busca qualquer tela, turma ou função do SIGAA.</li>
+      <li><b>Funções do SIGAA</b>: o menu inteiro numa lista pesquisável, com favoritos (histórico, atestado, RU…).</li>
+      <li>Tema claro ou escuro, cores das matérias e teclas <kbd>1</kbd>–<kbd>9</kbd> para trocar de tela.</li>
+      <li>Avisa quando sai uma versão nova.</li>
+    </ul>
+  </div>
+  <div class="dois">
+    <img class="shot" src="../prints/11-busca.png">
+    <img class="shot" src="../prints/10-funcoes.png">
+    <img class="shot" src="../prints/13-escuro-inicio.png">
+    <img class="shot" src="../prints/13b-escuro-desempenho.png">
+  </div>
+  <div class="pn">12</div>
+</section>
+
+<!-- 13 instalar -->
+<section class="pg fim">
+  <div>
+    <span class="tag">Como instalar</span>
+    <h2>Leva dois minutos.</h2>
+    <div class="passo"><i>1</i><div>Baixe o <b>sigaa-plus.zip</b> da última versão e extraia numa pasta que você não vá apagar.</div></div>
+    <div class="passo"><i>2</i><div>Abra <b>chrome://extensions</b> (no Edge, <b>edge://extensions</b>) e ative o <b>Modo do desenvolvedor</b>.</div></div>
+    <div class="passo"><i>3</i><div>Clique em <b>Carregar sem compactação</b> e escolha a pasta <b>extensao</b>.</div></div>
+    <div class="passo"><i>4</i><div>Entre no SIGAA e clique em <b>📚 SIGAA+</b> (ou <kbd>Alt</kbd>+<kbd>S</kbd>).</div></div>
+    <p style="font-size:14px;margin-top:6px">Firefox: about:debugging → "Carregar extensão temporária" → extensao/manifest.json.</p>
+  </div>
+  <div>
+    <div class="box">
+      <h3>⬇️ Download</h3>
+      <p style="margin:0">Última versão, sempre atualizada:</p>
+      <a class="link" href="https://github.com/otaviozordan/sigaa-plus/releases/latest">github.com/otaviozordan/sigaa-plus/releases/latest</a>
+    </div>
+    <div class="box" style="margin-top:18px">
+      <h3>🔒 Seus dados ficam com você</h3>
+      <p style="margin:0">O SIGAA+ roda só no seu navegador. Não pede senha, não tem servidor próprio e não envia suas notas para lugar nenhum. Tarefas e anotações ficam salvas no próprio navegador.</p>
+    </div>
+    <div class="box" style="margin-top:18px">
+      <h3>👋 Feito por estudante, para estudantes</h3>
+      <p style="margin:0">Criado por <b>Otávio Zordan Alves</b>. Sugestões e problemas são bem-vindos no GitHub ou pelo LinkedIn.</p>
+      <a class="link" href="https://www.linkedin.com/in/otavio-zordan/">linkedin.com/in/otavio-zordan</a>
+    </div>
+  </div>
+  <div class="pn">13</div>
+</section>
+</body></html>
