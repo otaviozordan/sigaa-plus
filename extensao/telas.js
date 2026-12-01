@@ -606,21 +606,33 @@ var SMT = (() => {
     const p = S.dados.perfil, val = k => { const i = p.indices.find(x => x.k.toUpperCase() === k); return i ? N.num(i.v) : null; };
     const princ = ['IRA', 'MC', 'CR'].map(k => [k, val(k)]).filter(x => x[1] != null).slice(0, 2);
     if (!princ.length) princ.push(['Média', d.mediaGeral]);
+    const av = avaliaIndice(princ[0][0], princ[0][1], 'nota');
     const pct = p.pctInteg, prev = previsaoFormatura(S, d);
-    const sp = m.pts.length >= 2 ? (() => { const W = 150, H = 44, xs = m.pts.map(s => s.media), lo = Math.min(...xs) - 0.3, hi = Math.max(...xs) + 0.3;
-      const pt = (v, i) => `${(i * W / (xs.length - 1)).toFixed(1)},${(H - (v - lo) / (hi - lo || 1) * H).toFixed(1)}`;
-      return `<svg class="dh-sp" viewBox="-4 -4 ${W + 8} ${H + 8}" aria-hidden="true"><polyline points="${xs.map(pt).join(' ')}"/>${xs.map((v, i) => i === xs.length - 1 ? `<circle cx="${pt(v, i).split(',')[0]}" cy="${pt(v, i).split(',')[1]}" r="3.5"/>` : '').join('')}</svg>`; })() : '';
-    const pills = [
-      m.taxa != null ? `<span class="pill">✔ ${m.taxa}% de aprovação</span>` : '',
-      m.tend != null ? `<span class="pill">${m.tend >= 0 ? '▲' : '▼'} ${f1(Math.abs(m.tend))} no último semestre</span>` : '',
-      m.melhorSem ? `<span class="pill">★ melhor: ${esc(m.melhorSem.titulo)} (${f1(m.melhorSem.media)})</span>` : '',
-      m.desvio != null ? `<span class="pill" title="Desvio padrão das notas finais">± ${f1(m.desvio)} de variação</span>` : '',
-      `<span class="pill">${pl(d.sems.length, 'semestre')}</span>`].join('');
-    return `<div class="hero dh"><div class="dh-g">
-      <div class="dh-idx">${princ.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v != null ? v.toFixed(2).replace('.', ',') : '—'}</b></div>`).join('')}</div>
-      ${pct != null ? `<div class="dh-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="t"/><circle cx="50" cy="50" r="42" class="v" stroke-dasharray="${(2.639 * pct).toFixed(1)} 264"/></svg><div><b>${pct}%</b><span>do curso</span></div></div>` : ''}
-      <div class="dh-prev">${prev && prev.fim ? `<span>formatura prevista</span><b>≈ ${esc(prev.fim)}</b><small>no seu ritmo, faltam ~${pl(prev.faltam, 'semestre')}</small>` : ''}${sp ? `<div class="dh-spw"><span>média por semestre</span>${sp}</div>` : ''}</div>
-    </div><div class="pills">${pills}</div></div>`;
+    const pendObr = (p.integ || []).find(([k]) => /obrigat/i.test(k) && /pend/i.test(k));
+    const n2 = v => v != null ? v.toFixed(2).replace('.', ',') : '—';
+    // evolução: linha das médias por semestre, com o primeiro e o último rotulados
+    let evo = '';
+    if (m.pts.length >= 2) {
+      const W = 220, H = 56, xs = m.pts.map(s => s.media), lo = Math.min(...xs) - 0.4, hi = Math.max(...xs) + 0.4;
+      const X = i => i * W / (xs.length - 1), Y = v => H - (v - lo) / (hi - lo || 1) * H;
+      const pts = xs.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+      const ult = m.pts[m.pts.length - 1];
+      evo = `<div class="kc"><span class="kc-k">Média por semestre</span>
+        <div class="kc-v">${f1(ult.media)}${m.tend != null ? ` <span class="kc-d ${m.tend >= 0 ? 'ok' : 'bad'}">${m.tend >= 0 ? '▲' : '▼'} ${f1(Math.abs(m.tend))}</span>` : ''}</div>
+        <svg class="kc-sp" viewBox="-6 -6 ${W + 12} ${H + 12}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/>${xs.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i === xs.length - 1 ? 4 : 2.5}"><title>${esc(m.pts[i].titulo)}: ${f1(v)}</title></circle>`).join('')}</svg>
+        <div class="kc-ax"><span>${esc(m.pts[0].titulo)}</span><span>${esc(ult.titulo)}</span></div></div>`;
+    }
+    const extra = [m.taxa != null ? `${m.taxa}% de aprovação` : '', m.melhorSem ? `melhor semestre: ${esc(m.melhorSem.titulo)} (${f1(m.melhorSem.media)})` : '', m.desvio != null ? `variação das notas ±${f1(m.desvio)}` : '', pl(d.sems.length, 'semestre')].filter(Boolean);
+    return `<div class="kstrip">
+      <div class="kc kc-pri"><span class="kc-k">Seus índices</span>
+        <div class="kc-idx">${princ.map(([k, v]) => `<div><b>${n2(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
+        ${av ? `<span class="chip ${av[1]}">${av[0]}</span>` : ''}</div>
+      ${evo}
+      ${pct != null ? `<div class="kc"><span class="kc-k">Curso concluído</span><div class="kc-v">${pct}%</div>
+        <div class="ig-bar"><i style="width:${pct}%"></i></div><span class="kc-s">${pendObr ? `faltam ${pendObr[1]} h obrigatórias` : '&nbsp;'}</span></div>` : ''}
+      ${prev && prev.fim ? `<div class="kc"><span class="kc-k">Formatura prevista</span><div class="kc-v">${esc(prev.fim)}</div>
+        <span class="kc-s">≈ ${pl(prev.faltam, 'semestre')} no seu ritmo (${f1(prev.ritmo)}% do curso por semestre)</span></div>` : ''}
+    </div><p class="kmeta">${extra.join(' · ')}</p>`;
   }
   const navDesempenho = () => `<nav class="dnav" aria-label="Seções">${[['d-agora', 'Este semestre'], ['d-curso', 'Índices e curso'], ['d-hist', 'Histórico'], ['d-curr', 'Currículo']].map(([id, l]) => `<button class="dnav-b" data-a="ir-sec" data-id="${id}">${l}</button>`).join('')}</nav>`;
   const secDesempenho = (id, t, sub) => `<div class="dsec" id="${id}"><h3>${esc(t)}</h3>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
@@ -676,7 +688,7 @@ var SMT = (() => {
   function atalhosDocumentos(S) {
     const tipos = [['Histórico', /hist[óo]rico/i], ['Atestado de matrícula', /atestado de matr/i], ['Declaração de vínculo', /declara[çc][ãa]o.*v[íi]nculo/i], ['Comprovante de matrícula', /comprovante.*matr/i], ['Índices acadêmicos', /[íi]ndices acad/i], ['Estrutura curricular', /estrutura curricular/i]];
     const bts = tipos.map(([nome, re]) => { const m = S.dados.menu.find(x => re.test(x.label)); return m ? `<button class="doc" data-a="menu" data-act="${esc(m.act)}" title="${esc(m.label)} (abre no SIGAA)">${esc(nome)} ↗</button>` : ''; }).join('');
-    return bts ? `<div class="docs"><span>Documentos do SIGAA</span>${bts}</div>` : '';
+    return bts ? `<div class="docs"><span>${ic('down')} Documentos do SIGAA</span>${bts}</div>` : '';
   }
 
   /* ---------- matérias do currículo ---------- */
@@ -801,7 +813,7 @@ var SMT = (() => {
     const desvio = d.todas.length > 1 ? Math.sqrt(d.todas.reduce((a, l) => a + (l.nota - d.mediaGeral) ** 2, 0) / d.todas.length) : null;
     let h0;
     h0 = heroDesempenho(S, d, { pts, taxa, tot, tend, fech, melhorSem, desvio });
-    let h = h0 + atalhosDocumentos(S) + navDesempenho(S);
+    let h = `<h2>Desempenho</h2><p class="sub">Como você está indo no curso, semestre a semestre.</p>` + h0 + navDesempenho(S);
     h += secDesempenho('d-agora', 'Este semestre', S.dados.periodo) + semestreAtual(S) + simIndices(S);
     { const a = indicesExplicados(S), b = integralizacao(S, d); if (a || b) h += secDesempenho('d-curso', 'Índices e curso', 'o que cada número quer dizer') + (a && b ? `<div class="cols">${a}${b}</div>` : a + b); }
     h += secDesempenho('d-hist', 'Histórico', pl(d.sems.length, 'semestre'));
@@ -833,6 +845,7 @@ var SMT = (() => {
     h += `<div class="card"><h3>Melhores notas</h3>${top.map(l => `<div class="row"><div class="grow">${esc(titulo(l.nome))} <span class="fade small">${esc(l.sem)}</span></div><b>${f1(l.nota)}</b></div>`).join('') || vazio('—')}
       ${rep.length ? `<h3 style="margin-top:14px">Reprovações / trancamentos</h3>${rep.map(l => `<div class="row"><div class="grow">${esc(titulo(l.nome))} <span class="fade small">${esc(l.sem)}</span></div><span class="sit s-bad">${esc(l.sit)}</span></div>`).join('')}` : ''}</div></div>`;
     h += secDesempenho('d-curr', 'Currículo', 'o que já foi feito e o que falta') + curriculo(S, d);
+    { const docs = atalhosDocumentos(S); if (docs) h += `<div class="card">${docs}</div>`; }
     return h;
   }
 
