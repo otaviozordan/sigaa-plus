@@ -174,7 +174,7 @@ var SMT = (() => {
 
     if (vis('turmas')) B.turmas = `<div class="card" data-id="turmas"><h3>${ic('turmas')} Turmas ${esc(dados.periodo)} <a class="r small" href="#" data-v="turmas">detalhes →</a></h3>${dados.turmas.map(t => {
       const fsU = fechamento(S, t), n = statusNota(S, t);
-      const notas = fsU.length ? fsU.map(u => `<span class="chip ${u.v == null ? 'gray' : u.v < S.cfg.mediaAprov ? 'bad' : ''}" title="${esc(dicaUnid(u))}">${u.rot}: ${u.v != null ? f1(u.v) : u.parcial != null ? `${f1(u.parcial)} parcial` : 'falta lançar'}</span>`).join('') + (n.estado === 'possivel' ? `<span class="chip ${n.cls}">${esc(n.txt)}</span>` : '') : '';
+      const notas = (fsU.length ? fsU.map(u => `<span class="chip ${u.v == null ? 'gray' : u.v < S.cfg.mediaAprov ? 'bad' : ''}" title="${esc(dicaUnid(u))}">${u.rot}: ${u.v != null ? f1(u.v) : u.parcial != null ? `${f1(u.parcial)} parcial` : 'falta lançar'}</span>`).join('') + (n.estado === 'possivel' ? `<span class="chip ${n.cls}">${esc(n.txt)}</span>` : '') : '') + situacaoTurma(S, t).chip;
       return `<div class="row"><span class="dot" style="background:${t.cor}"></span><div class="grow"><div class="b">${esc(titulo(t.nome))} <span class="fade small" style="font-weight:400">${esc(t.codigo)}</span></div><div class="muted small">${[t.local, horarioCurto(S, t)].filter(Boolean).map(esc).join(' · ')}</div>${chipFaltas(t.resumo)}${notas}</div></div>`;
     }).join('') || vazio('Nenhuma turma encontrada.')}</div>`;
     if (vis('atual') && dados.atualizacoes.length) B.atual = `<div class="card" data-id="atual"><h3>${ic('info')} Atualizações nas turmas</h3>${dados.atualizacoes.slice(0, 8).map(a => { const ti = dados.turmas.findIndex(t => norm(t.nome) === norm(a.turma)); return `<div class="row${ti >= 0 ? ' clk' : ''}"${ti >= 0 ? ` data-a="tv-abrir" data-i="${ti}" title="Abrir a turma virtual"` : ''}><span class="dot" style="background:${corDe(S, a.turma)}"></span><div class="small grow"><b>${esc(a.data.slice(0, 5))}</b> · ${esc(titulo(a.turma))}<br>${esc(a.texto)}</div></div>`; }).join('')}</div>`;
@@ -196,12 +196,33 @@ var SMT = (() => {
     const meta = S.cfg.mediaAprov, plano = N.planoAvaliacao(t);
     const resultado = plano ? N.num(((t.aval.colunas || []).find(c => /^resultado$/i.test(c.h)) || {}).v) : null;
     const final = resultado != null ? resultado : t.resultado;
-    if (final != null) return { media: final, estado: final >= meta ? 'aprovado' : 'abaixo', precisa: null, txt: final >= meta ? 'aprovado' : 'abaixo da média', cls: final >= meta ? 'ok' : 'bad', fonte: plano ? 'turma' : 'relatorio' };
+    if (final != null) return { media: final, final: true, estado: final >= meta ? 'aprovado' : 'abaixo', precisa: null, txt: final >= meta ? 'aprovado' : 'abaixo da média', cls: final >= meta ? 'ok' : 'bad', fonte: plano ? 'turma' : 'relatorio' };
     const r = plano ? N.simularPlano(plano.map(x => ({ ...x, v: x.nota })), meta) : N.simular((t.unidades || []).map(u => u.v), meta);
     const media = r.media != null ? r.media : plano ? null : t.mediaParcial;
     const txt = { possivel: `precisa ${f1(r.precisa)}`, garantido: 'média garantida', aprovado: 'acima da média', abaixo: 'abaixo da média', impossivel: 'só com recuperação' }[r.estado] || (media == null ? 'sem notas ainda' : '');
     const cls = { possivel: r.precisa >= 8 ? 'warn' : '', garantido: 'ok', aprovado: 'ok', abaixo: 'bad', impossivel: 'bad' }[r.estado] || '';
     return { media, estado: r.estado, precisa: r.precisa, txt, cls, fonte: plano ? 'turma' : 'relatorio' };
+  }
+  /**
+   * A matéria já fechou?
+   *  'fechada'  = o SIGAA já deu o resultado ou a situação final (aprovado, reprovado…)
+   *  'completa' = todas as notas lançadas, mas o SIGAA ainda não consolidou
+   *  'aberta'   = ainda falta nota
+   * Devolve { est, media, rot ('média final' / 'média parcial'), txt, cls, chip }.
+   */
+  function situacaoTurma(S, t) {
+    const n = statusNota(S, t), fs = fechamento(S, t), meta = S.cfg.mediaAprov;
+    const sitFinal = /aprov|reprov|dispens|tranc|cancel|cumpr/i.test(t.situacao || '');
+    const completa = fs.length ? fs.every(u => u.v != null) : ['aprovado', 'abaixo'].includes(n.estado);
+    const est = n.final || sitFinal ? 'fechada' : completa && n.media != null ? 'completa' : 'aberta';
+    const cls = est === 'aberta' ? (n.cls || '') : n.media != null && n.media < meta ? 'bad' : 'ok';
+    const rot = est === 'aberta' ? 'média parcial' : 'média final';
+    const txt = est === 'fechada' ? `✓ fechada${n.media != null ? ' · final ' + f1(n.media) : ''}`
+      : est === 'completa' ? `final ${f1(n.media)} · falta o SIGAA fechar`
+      : n.media != null ? `média parcial ${f1(n.media)}` : 'sem notas ainda';
+    const chip = est === 'fechada' ? `<span class="chip ${cls}" title="O SIGAA já fechou esta matéria${t.situacao ? ': ' + esc(t.situacao) : ''}">✓ fechada${n.media != null ? ` · ${f1(n.media)}` : ''}</span>`
+      : est === 'completa' ? `<span class="chip ${cls}" title="Todas as notas lançadas; o SIGAA ainda não consolidou o resultado">média final ${f1(n.media)}</span>` : '';
+    return { est, media: n.media, rot, txt, cls, chip };
   }
   /** Horários em texto corrido: "Seg, Qua 07:00–08:40 · Sex 13:30–15:20". */
   function horarioCurto(S, t) {
@@ -213,19 +234,21 @@ var SMT = (() => {
   /** Caixinha "Notas" de Turmas: N1 e N2 lado a lado; avisa o que ainda falta lançar. */
   function kpiNotas(S, t, n) {
     const fs = fechamento(S, t), meta = S.cfg.mediaAprov;
-    if (!fs.length) return `<div class="kpi"><span class="k">Média</span><b class="v">${n.media != null ? f1(n.media) : '—'}</b><span class="s ${n.cls}">${esc(n.txt)}</span></div>`;
-    const pend = fs.filter(u => u.v == null);
-    const txt = pend.length ? `falta lançar ${pend.map(u => u.parcial != null && u.pend.length ? `${u.pend.join(', ')} (${u.rot})` : u.rot).join(' e ')}` : n.media != null ? `média ${f1(n.media)}` : '';
-    const cls = pend.length ? 'warn' : n.media != null && n.media < meta ? 'bad' : 'ok';
+    if (!fs.length) { const sit = situacaoTurma(S, t); return `<div class="kpi"><span class="k">${sit.est === 'aberta' ? 'Média' : 'Média final'}</span><b class="v">${n.media != null ? f1(n.media) : '—'}</b><span class="s ${sit.est === 'aberta' ? n.cls : sit.cls}">${esc(sit.est === 'aberta' ? n.txt : sit.txt)}</span></div>`; }
+    const pend = fs.filter(u => u.v == null), sit = situacaoTurma(S, t), mostraMedia = fs.length > 1 && !pend.length && n.media != null;
+    const txt = mostraMedia ? (sit.est === 'fechada' ? '✓ matéria fechada' : sit.est === 'completa' ? 'notas lançadas · falta o SIGAA fechar' : sit.txt) : sit.est !== 'aberta' ? sit.txt : pend.length ? `falta lançar ${pend.map(u => u.parcial != null && u.pend.length ? `${u.pend.join(', ')} (${u.rot})` : u.rot).join(' e ')}${n.media != null ? ` · parcial ${f1(n.media)}` : ''}` : sit.txt;
+    const cls = sit.est !== 'aberta' ? sit.cls : pend.length ? 'warn' : n.media != null && n.media < meta ? 'bad' : 'ok';
     const dica = [...pend.filter(u => u.pend.length).map(u => `${u.rot}: falta ${u.pend.join(', ')}`), n.txt && /precisa/.test(n.txt) ? n.txt + ' no que falta' : ''].filter(Boolean).join(' · ');
     return `<div class="kpi" title="${esc(dica)}"><span class="k">Notas</span>
-      <div class="nn">${fs.map(u => `<span class="nn-u ${u.v == null ? (u.parcial != null ? 'parc' : 'pend') : u.v < meta ? 'baixa' : ''}" title="${esc(dicaUnid(u))}"><small>${u.rot}${u.parcial != null ? ' parcial' : ''}</small><b>${u.v != null ? f1(u.v) : u.parcial != null ? f1(u.parcial) : '—'}</b></span>`).join('')}</div>
+      <div class="nn">${fs.map(u => `<span class="nn-u ${u.v == null ? (u.parcial != null ? 'parc' : 'pend') : u.v < meta ? 'baixa' : ''}" title="${esc(dicaUnid(u))}"><small>${u.rot}${u.parcial != null ? ' parcial' : ''}</small><b>${u.v != null ? f1(u.v) : u.parcial != null ? f1(u.parcial) : '—'}</b></span>`).join('')}${mostraMedia ? `<span class="nn-u nn-m ${n.media < meta ? 'baixa' : ''}" title="${esc(sit.rot)} (${fs.map(u => u.rot).join(' + ')})"><small>Média</small><b>${f1(n.media)}</b></span>` : ''}</div>
       <span class="s ${cls}">${esc(txt)}</span></div>`;
   }
   function vTurmas(S) {
     const { dados } = S;
+    const nc = S.cfg.turmasCols == null ? 2 : +S.cfg.turmasCols || 0;
     return `<h2>Turmas ${esc(dados.periodo)}</h2><p class="sub">O resumo de cada disciplina. Toque em "Mais detalhes" para ver avaliações, anotações e agenda.</p>
-    <div class="cols3" data-ordem="turmas">${dados.turmas.map((t, i) => {
+    <div class="seg" role="group" aria-label="Turmas por linha"><span class="small muted">Por linha</span>${[[0, 'Auto'], [1, '1'], [2, '2'], [3, '3']].map(([k, l]) => `<button class="${nc === k ? 'on' : ''}" data-a="turmas-cols" data-n="${k}" aria-pressed="${nc === k}" title="${k ? `${k} ${k === 1 ? 'turma' : 'turmas'} por linha` : 'Ajustar à largura da tela'}">${l}</button>`).join('')}</div>
+    <div class="cols3 ${nc ? 'c' + nc : ''}" data-ordem="turmas">${dados.turmas.map((t, i) => {
       const r = t.resumo || {}, n = statusNota(S, t), anot = (S.pessoal.anot || {})[chaveT(t)] || '';
       const fTxt = r.restam == null ? '' : r.restam >= 0 ? `pode faltar +${r.restam}` : `passou ${-r.restam} do limite`;
       const sem = N.eventosSemanais(t, S.modelo, S.cfg), labs = N.labsParaGoogle(t, S.cfg);
@@ -437,8 +460,8 @@ var SMT = (() => {
     switch (n.estado) {
       case 'possivel': return [n.precisa >= 8 ? 'warn' : 'inf', `Para fechar média ${meta}, tire pelo menos <b>${f1(n.precisa)}</b>${pend ? ` em ${esc(pend)}` : ' no que falta'}.`];
       case 'garantido': return ['ok', `Média garantida: mesmo com 0${pend ? ` em ${esc(pend)}` : ''}, você fica acima de ${meta}. 🎉`];
-      case 'aprovado': return ['ok', `Fechou com <b>${f1(n.media)}</b>, acima da média ${meta}.`];
-      case 'abaixo': return ['bad', `Fechou com <b>${f1(n.media)}</b>, abaixo de ${meta}. Fique de olho na reposição.`];
+      case 'aprovado': return ['ok', n.final ? `Matéria fechada com média final <b>${f1(n.media)}</b>, acima de ${meta}. 🎉` : `Todas as notas lançadas: média final <b>${f1(n.media)}</b>, acima de ${meta}. Falta só o SIGAA fechar a matéria.`];
+      case 'abaixo': return ['bad', n.final ? `Matéria fechada com média final <b>${f1(n.media)}</b>, abaixo de ${meta}.` : `Todas as notas lançadas: média final <b>${f1(n.media)}</b>, abaixo de ${meta}. Fique de olho na reposição.`];
       case 'impossivel': return ['bad', `Nem com 10${pend ? ` em ${esc(pend)}` : ''} chega a ${meta}. A reposição é o caminho.`];
       default: return ['inf', S.dados.parcial ? 'Carregando as notas da turma…' : 'Nenhuma nota lançada ainda.'];
     }
@@ -446,11 +469,11 @@ var SMT = (() => {
   /** Resumo em blocos: um por turma, ordenado do mais arriscado ao mais tranquilo. Clicar leva ao cartão. */
   function resumoNotas(S, ts) {
     const ordem = { bad: 0, warn: 1, '': 2, gray: 3, ok: 4 };
-    const xs = ts.map(t => { const n = statusNota(S, t); return { t, n, cls: n.cls || (n.media == null ? 'gray' : '') }; }).sort((a, b) => ordem[a.cls] - ordem[b.cls]);
-    return `<div class="rts">${xs.map(({ t, n, cls }) => `<button class="rt" data-a="ir-nota" data-id="${esc(chaveT(t))}" style="--c:${t.cor}">
+    const xs = ts.map(t => { const n = statusNota(S, t), sit = situacaoTurma(S, t); return { t, n, sit, cls: (sit.est === 'aberta' ? n.cls : sit.cls) || (n.media == null ? 'gray' : '') }; }).sort((a, b) => ordem[a.cls] - ordem[b.cls]);
+    return `<div class="rts">${xs.map(({ t, n, sit, cls }) => `<button class="rt" data-a="ir-nota" data-id="${esc(chaveT(t))}" style="--c:${t.cor}">
         <span class="rt-n">${esc(titulo(t.nome))}</span>
-        <span class="rt-m"><b>${n.media != null ? f1(n.media) : '—'}</b><span class="chip ${cls}">${esc(n.txt || '—')}</span></span>
-        <span class="rt-u">${fechamento(S, t).map(u => `<span class="${u.v == null ? (u.parcial != null ? 'parc' : 'fade') : u.v < S.cfg.mediaAprov ? 'err' : ''}" title="${esc(dicaUnid(u))}">${u.rot} <b>${u.v != null ? f1(u.v) : u.parcial != null ? f1(u.parcial) + '*' : '—'}</b></span>`).join('')}</span></button>`).join('')}</div>`;
+        <span class="rt-m"><b title="${esc(sit.rot)}">${n.media != null ? f1(n.media) : '—'}</b><span class="chip ${cls}">${esc(sit.est === 'fechada' ? '✓ fechada' : sit.est === 'completa' ? 'notas completas' : n.txt || '—')}</span></span>
+        <span class="rt-u">${(fs => fs.map(u => `<span class="${u.v == null ? (u.parcial != null ? 'parc' : 'fade') : u.v < S.cfg.mediaAprov ? 'err' : ''}" title="${esc(dicaUnid(u))}">${u.rot} <b>${u.v != null ? f1(u.v) : u.parcial != null ? f1(u.parcial) + '*' : '—'}</b></span>`).join('') + (fs.length > 1 && fs.every(u => u.v != null) && n.media != null ? `<span class="rt-med ${n.media < S.cfg.mediaAprov ? 'err' : ''}">Média <b>${f1(n.media)}</b></span>` : ''))(fechamento(S, t))}</span></button>`).join('')}</div>`;
   }
   /** Tabela no formato da turma virtual: Unid. 1 (P1T, P1E, Nota) | Unid. 2 (…) | Reposição | Resultado… */
   function tabelaSigaa(S, t) {
@@ -476,13 +499,13 @@ var SMT = (() => {
       <tbody><tr>${grupos.flatMap(g => g.cols).map(cel).join('')}</tr></tbody></table></div>`;
   }
   /** Plano de avaliações da turma (tabela no formato da turma virtual + dicas), ou as unidades do relatório. */
-  function corpoNotas(S, t) {
+  function corpoNotas(S, t, op = {}) {
     const temAval = t.aval && !t.aval.vazio && (t.aval.colunas || []).length;
     let corpo;
     if (temAval) {
       const infos = t.aval.infos || [];
       const pl0 = N.planoAvaliacao(t) || [], est = pl0.find(x => x.pesoEstimado), sm = pl0.length ? N.simularPlano(pl0.map(x => ({ ...x, v: x.nota })), S.cfg.mediaAprov) : null;
-      const dica = [sm && sm.estado === 'possivel' ? `<b>≥ ${f1(sm.precisa)}</b> = nota mínima em cada avaliação que falta para fechar média ${f1(S.cfg.mediaAprov)}.` : sm && sm.estado === 'garantido' ? 'Média garantida mesmo tirando 0 no que falta. 🎉' : '', est ? `Pesos com ≈ foram deduzidos das notas da ${esc(est.pesoEstimado)} (o SIGAA não informa).` : ''].filter(Boolean);
+      const dica = [sm && sm.estado === 'possivel' ? `<b>≥ ${f1(sm.precisa)}</b> = nota mínima em cada avaliação que falta para fechar média ${f1(S.cfg.mediaAprov)}.` : sm && sm.estado === 'garantido' && !op.curto ? 'Média garantida mesmo tirando 0 no que falta. 🎉' : '', est ? `Pesos com ≈ foram deduzidos das notas da ${esc(est.pesoEstimado)} (o SIGAA não informa).` : ''].filter(Boolean);
       corpo = tabelaSigaa(S, t) + (dica.length ? `<div class="small muted" style="margin-top:8px">${dica.join(' ')}</div>` : '') + (infos.length ? `<details class="small" style="margin-top:8px"><summary class="muted">Como a média é calculada <span class="arr">▶</span></summary>${infos.map(x => `<div class="res inf" style="padding:6px 10px;margin-top:4px">${esc(x)}</div>`).join('')}</details>` : '');
     } else {
       const un = t.unidades || [];
@@ -508,7 +531,7 @@ var SMT = (() => {
   }
   function cartaoNotaTurma(S, t) {
     const temAval = t.aval && !t.aval.vazio && (t.aval.colunas || []).length;
-    const n = statusNota(S, t), [mcls, msg] = mensagemNota(S, t, n);
+    const n = statusNota(S, t), [mcls, msg] = mensagemNota(S, t, n), st = situacaoTurma(S, t);
     const pl0 = N.planoAvaliacao(t) || [], lan = pl0.filter(x => x.nota != null || x.fixaUnid != null).length;
     const sit = t.situacao && !/matric/i.test(t.situacao) ? `<span class="sit ${sitClass(t.situacao)}">${esc(t.situacao)}</span>` : '';
     const est = pl0.find(x => x.pesoEstimado), infos = temAval ? (t.aval.infos || []) : [];
@@ -517,9 +540,9 @@ var SMT = (() => {
     const notas = [est ? `Pesos com ≈ foram deduzidos das notas da ${esc(est.pesoEstimado)} — o SIGAA não informa.` : ''].filter(Boolean);
     return `<div class="card nt2" data-id="${esc(chaveT(t))}" style="--c:${t.cor}">
       <div class="nt2-h">
-        <div class="nt2-t"><h3>${esc(titulo(t.nome))}</h3><div class="small muted">${meta} ${sit}</div>
+        <div class="nt2-t"><h3>${esc(titulo(t.nome))}</h3><div class="small muted">${meta} ${sit} ${st.est === 'fechada' ? '<span class="chip ' + st.cls + '">✓ matéria fechada</span>' : st.est === 'completa' ? '<span class="chip">notas completas · aguardando o SIGAA</span>' : '<span class="chip gray">em andamento</span>'}</div>
           <a href="#" class="small nt2-link" data-a="tv-abrir" data-i="${S.dados.turmas.indexOf(t)}">Abrir turma virtual →</a></div>
-        ${anel(n.media, S.cfg.mediaAprov, n.cls)}
+        <div style="text-align:center;flex:none">${anel(n.media, S.cfg.mediaAprov, st.est === 'aberta' ? n.cls : st.cls)}<div class="small muted" style="margin-top:-2px">${st.rot}</div></div>
       </div>
       <div class="nt2-msg ${mcls}">${ic(mcls === 'ok' ? 'notas' : mcls === 'bad' ? 'alerta' : 'info')}<span>${msg}</span></div>
       ${corpo}

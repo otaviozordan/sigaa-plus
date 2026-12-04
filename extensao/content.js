@@ -385,6 +385,7 @@
           S.pessoal = { anot: {}, tarefas: [], favs: [], sim: {} }; S.cfg = { ...N.CFG_PADRAO };
           toast('Dados apagados.'); atualizar(false); break;
         case 'pal-ir': executarOpcao(+el.dataset.i); break;
+        case 'turmas-cols': S.cfg.turmasCols = +el.dataset.n || 0; salvarCfg(); ir('turmas', true); break;
       }
     } catch (err) { console.error(err); toast('Erro: ' + err.message); }
   }
